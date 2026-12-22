@@ -264,11 +264,18 @@ export const H3 = /* @__PURE__ */ (() => {
     }
 
     override "~findRoute"(_event: H3Event): MatchedRoute<H3Route> | void {
-      const match = findRoute<H3Route>(this["~rou3"], _event.req.method, _event.url.pathname);
+      let pathname = _event.url.pathname;
+      let match = findRoute<H3Route>(this["~rou3"], _event.req.method, pathname);
+      if (match === undefined && pathname.endsWith("//")) {
+        // rou3 drops only one trailing slash; restore the v0.9 behavior of also
+        // matching paths with repeated trailing slashes (`/api//` → `/api`).
+        pathname = pathname.replace(/\/+$/, "") || "/";
+        match = findRoute<H3Route>(this["~rou3"], _event.req.method, pathname);
+      }
       if (match === undefined && _event.req.method === "HEAD") {
         // Fall back to the matching GET route (RFC 9110). The method stays "HEAD"
         // so the response body is stripped by nullBody() in prepareResponse.
-        return findRoute(this["~rou3"], "GET", _event.url.pathname);
+        return findRoute(this["~rou3"], "GET", pathname);
       }
       return match;
     }
